@@ -1,5 +1,5 @@
 /* Offline-Cache: immer zuerst die neueste Version vom Netz holen, offline aus dem Cache. */
-const CACHE = 'ra-rechnungen-v4';
+const CACHE = 'ra-rechnungen-v5';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/pdf.js', 'js/mail.js', 'js/excel.js', 'vendor/fflate.min.js', 'manifest.webmanifest',
   'vendor/pdf-lib.min.js', 'vendor/fontkit.umd.min.js', 'vendor/qrcode.js', 'vendor/xlsx.mini.min.js',
   'fonts/Carlito-Regular.ttf', 'fonts/Carlito-Bold.ttf', 'fonts/LiberationSans-Regular.ttf', 'fonts/LiberationSans-Bold.ttf',

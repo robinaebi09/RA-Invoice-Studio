@@ -566,11 +566,14 @@
     if (!last) return;
     const to = $('#m_to').value.trim();
     rememberEmail(to);
-    const data = { files: [last.file], title: $('#m_subject').value, text: $('#m_body').value };
+    // Nur die Datei teilen: Mit Text zusammen lassen viele Mail-Apps (v. a. am Mac) den Anhang weg.
+    // Der Mail-Text kommt in die Zwischenablage und wird im Mail eingefügt.
     if (navigator.canShare && navigator.canShare({ files: [last.file] })) {
-      if (to && navigator.clipboard) navigator.clipboard.writeText(to).catch(() => { });
-      try { await navigator.share(data); toast(to ? 'E-Mail-Adresse ist kopiert – im Mail bei „An“ einfügen' : 'Geteilt'); }
-      catch (e) { if (e.name !== 'AbortError') toast('Teilen nicht möglich: ' + e.message); }
+      try { await navigator.clipboard.writeText($('#m_body').value); } catch (e) { }
+      try {
+        await navigator.share({ files: [last.file], title: $('#m_subject').value });
+        toast('Mail-Text ist kopiert – im Mail mit ' + (MOBILE ? 'lange tippen → Einsetzen' : 'Cmd+V') + ' einfügen', 6000);
+      } catch (e) { if (e.name !== 'AbortError') toast('Teilen nicht möglich: ' + e.message); }
     } else {
       download(); mailto(); toast('PDF heruntergeladen – im Mail einfach anhängen', 5000);
     }
