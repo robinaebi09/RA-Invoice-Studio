@@ -81,6 +81,13 @@
     close: ['Beste Grüsse', 'Liebe Grüsse', 'Herzliche Grüsse', 'Freundliche Grüsse', 'Beste Grüsse und bis bald'],
   };
 
+  const RABATT = [
+    'Der vereinbarte Rabatt von {rabattPct} (– CHF {rabattChf}) ist bereits abgezogen.',
+    'Wie besprochen {habe ich euch|habe ich dir|erhalten Sie} {rabattPct} Rabatt ({habt ihr|hast du|haben Sie} CHF {rabattChf} gespart).',
+    'Den Rabatt von {rabattPct} (CHF {rabattChf}) habe ich direkt in der Rechnung abgezogen.',
+    '{Ihr bekommt|Du bekommst|Sie erhalten} wie abgemacht {rabattPct} Rabatt – das sind CHF {rabattChf} weniger.',
+  ];
+
   function fill(str, ctx, tone) {
     const i = T[tone] ?? 0;
     // Formen {a|b|c} auflösen (mehrfach, da verschachtelt möglich)
@@ -114,7 +121,7 @@
     const body = [
       greeting(P.greet, ctx, tone) + (Math.random() < .5 ? ',' : ''),
       '',
-      fill(out.t, ctx, tone) + ' ' + fill(out.i, ctx, tone),
+      fill(out.t, ctx, tone) + ' ' + fill(out.i, ctx, tone) + (ctx.rabattPct ? ' ' + fill(pick(RABATT), ctx, tone) : ''),
       fill(out.p, ctx, tone),
       out.o ? '\n' + fill(out.o, ctx, tone) : '',
       '',

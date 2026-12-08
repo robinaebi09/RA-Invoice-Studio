@@ -166,6 +166,15 @@ body[data-co="prod"] .tabs .pill { transform: translateX(100%); }
 .add-item { width: 100%; margin-top: 12px; padding: 14px; border-radius: 18px; border: 1px dashed rgba(255,255,255,.18); background: none; color: var(--ink-2); cursor: pointer; transition: all .3s; }
 .add-item:hover { border-color: var(--accent); color: var(--accent); }
 
+/* Rabatt */
+.rabatt { margin-top: 12px; animation: swapIn .5s var(--ease) both; }
+.rabatt-seg { display: flex; align-items: center; }
+.rabatt-seg .seg { width: 100%; height: 56px; }
+.rabatt-seg .seg button { flex: 1; font-size: 15px; }
+.sum-lines { margin-top: 12px; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
+.sum-lines div { display: flex; justify-content: space-between; font-size: 14px; color: var(--ink-2); padding: 0 2px; }
+.sum-lines div.minus { color: var(--accent); font-weight: 700; }
+
 /* Total */
 .total-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .total-row .lbl { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--ink-3); font-weight: 700; }
@@ -247,3 +256,6 @@ footer { text-align: center; color: var(--ink-3); font-size: 11px; letter-spacin
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+.sender-seg { display: flex; margin-bottom: 14px; }
+.sender-seg button { flex: 1; }
+.f.s6 { grid-column: span 6; }

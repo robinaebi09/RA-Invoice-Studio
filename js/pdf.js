@@ -119,31 +119,40 @@
     P.center((48.7 + 379.8) / 2, 446.1, 'Description', F.calB, 14.1);
     P.center((379.8 + 551.6) / 2, 446.1, 'AMOUNT', F.calB, 14.1);
     P.text(50.7, 474.0, d.beschreibung, F.cal, P.fit(d.beschreibung, F.cal, 11, 325));
+    const sub = d.subtotal ?? d.total, rb = d.rabatt && d.rabatt.betrag > 0 ? d.rabatt : null;
+    const R = rb ? 28.9 : 0;
     P.text(386.4, 474.0, 'CHF', F.cal, 11);
-    P.right(547.1, 474.0, fmt(d.total), F.cal, 11);
-    P.right(378.2, 503.8, 'TOTAL', F.calB, 14.1);
-    P.text(385.6, 502.4, 'CHF', F.calB, 14.1);
-    P.right(546.0, 502.4, fmt(d.total), F.calB, 14.1);
-    P.rect(385.6, 506.1, 546.9, 507.1, BLACK);
-    for (const yy of [427.0, 455.8, 484.7]) P.line(48.7, yy, 552.0, yy);
-    P.line(380.2, 513.5, 552.0, 513.5);
-    P.line(48.7, 427.0, 48.7, 485.2); P.line(380.2, 427.0, 380.2, 514.0); P.line(551.5, 427.0, 551.5, 514.0);
+    P.right(547.1, 474.0, fmt(sub), F.cal, 11);
+    if (rb) {
+      P.rect(380.2, 484.7, 551.6, 513.6, g2);
+      P.text(50.7, 502.9, rb.label, F.cal, 11);
+      P.text(386.4, 502.9, 'CHF', F.cal, 11);
+      P.right(547.1, 502.9, '-' + fmt(rb.betrag), F.cal, 11);
+    }
+    P.rect(380.2, 484.7 + R, 551.6, 513.7 + R, g1);
+    P.right(378.2, 503.8 + R, 'TOTAL', F.calB, 14.1);
+    P.text(385.6, 502.4 + R, 'CHF', F.calB, 14.1);
+    P.right(546.0, 502.4 + R, fmt(d.total), F.calB, 14.1);
+    P.rect(385.6, 506.1 + R, 546.9, 507.1 + R, BLACK);
+    for (const yy of [427.0, 455.8, 484.7].concat(rb ? [513.6] : [])) P.line(48.7, yy, 552.0, yy);
+    P.line(380.2, 513.5 + R, 552.0, 513.5 + R);
+    P.line(48.7, 427.0, 48.7, 485.2 + R); P.line(380.2, 427.0, 380.2, 514.0 + R); P.line(551.5, 427.0, 551.5, 514.0 + R);
 
-    P.rect(48.7, 542.4, 551.6, 579.1, g1);
-    P.center((48.7 + 379.8) / 2, 559.0, 'Payment Info', F.calB, 14.1);
-    P.center((48.7 + 379.8) / 2, 573.4, '(Payment address above)', F.ariB, 10.1);
-    P.text(50.7, 598.7, 'Bank Transfer', F.cal, 11);
-    P.text(382.1, 591.4, s.iban.replace(/\s/g, '') + ' / UBS', F.cal, 11);
-    P.text(382.1, 605.8, (s.bank || 'UBS Switzerland AG').replace(/^UBS\s*/, ''), F.cal, 11);
-    P.text(50.7, 632.2, 'TWINT', F.cal, 11);
-    P.text(382.1, 632.2, ' ' + (s.twint || s.telefon || ''), F.cal, 11);
-    for (const yy of [542.4, 579.0, 610.6, 646.2]) P.line(48.7, yy, 552.0, yy);
-    for (const x of [48.7, 380.2, 551.5]) P.line(x, 542.0, x, 646.7);
+    P.rect(48.7, 542.4 + R, 551.6, 579.1 + R, g1);
+    P.center((48.7 + 379.8) / 2, 559.0 + R, 'Payment Info', F.calB, 14.1);
+    P.center((48.7 + 379.8) / 2, 573.4 + R, '(Payment address above)', F.ariB, 10.1);
+    P.text(50.7, 598.7 + R, 'Bank Transfer', F.cal, 11);
+    P.text(382.1, 591.4 + R, s.iban.replace(/\s/g, '') + ' / UBS', F.cal, 11);
+    P.text(382.1, 605.8 + R, (s.bank || 'UBS Switzerland AG').replace(/^UBS\s*/, ''), F.cal, 11);
+    P.text(50.7, 632.2 + R, 'TWINT', F.cal, 11);
+    P.text(382.1, 632.2 + R, ' ' + (s.twint || s.telefon || ''), F.cal, 11);
+    for (const yy of [542.4, 579.0, 610.6, 646.2]) P.line(48.7, yy + R, 552.0, yy + R);
+    for (const x of [48.7, 380.2, 551.5]) P.line(x, 542.0 + R, x, 646.7 + R);
 
-    P.text(50.7, 664.3, 'Terms & Conditions', F.calB, 11);
-    y = 700.2;
+    P.text(50.7, 664.3 + R, 'Terms & Conditions', F.calB, 11);
+    y = 700.2 + R;
     for (const z of ['Selbstständige Erwerbstätigkeit, Beiträge der', 'Sozialversicherungen (AHV, IV EO) werden', 'durch den Auftragnehmer abgerechnet.']) { P.text(50.7, y, z, F.cal, 11); y += 14.45; }
-    P.text(50.7, 773.0, `Payment is due within ${s.frist || 30} days`, F.cal, 11);
+    P.text(50.7, 773.0 + R, `Payment is due within ${s.frist || 30} days`, F.cal, 11);
   }
 
   function billLines(c) {
@@ -210,20 +219,26 @@
 
     P.rect(50.9, 549.9, 413.7, 598.4, band); P.rect(413.6, 549.9, 529.3, 598.4, peach);
     P.rect(50.9, 598.3, 413.7, 617.1, band); P.rect(413.6, 598.3, 529.3, 617.1, yellow);
+    const rb = d.rabatt && d.rabatt.betrag > 0 ? d.rabatt : null;
     P.text(52.9, 561.2, 'Zwischentotal', F.ariB, 11, c11);
-    P.right(527.0, 561.2, fmt(d.total) + ' CHF', F.ari, 12, c11);
+    P.right(527.0, 561.2, fmt(d.subtotal ?? d.total) + ' CHF', F.ari, 12, c11);
+    if (rb) {
+      P.text(52.9, 577.8, rb.label, F.ari, 11, c11);
+      P.right(527.0, 577.8, '-' + fmt(rb.betrag) + ' CHF', F.ari, 12, c11);
+    }
     P.text(52.9, 594.5, 'TOTAL', F.ariB, 11, c11);
     P.right(527.0, 594.5, fmt(d.total) + ' CHF', F.ariB, 12, c11);
 
     P.text(52.9, 641.3, 'ZAHLUNGSINFORMATIONEN', F.ariB, 11);
     P.text(52.7, 663.3, `${s.firma} · ${s.bank || 'UBS Switzerland AG'}`, F.ari, 9, c11);
-    P.text(52.7, 674.5, 'IBAN: ' + ibanGroups(s.iban), F.ari, 9, c11);
+    P.text(52.7, 674.5, 'IBAN: ' + ibanGroups(s.iban) + (s.bic ? '  ·  BIC: ' + s.bic : ''), F.ari, 9, c11);
     const cx = 472.6;
     P.center(cx, 658.3, `Zahlbar innert ${s.frist || 14} Tagen nach`, F.ari, 8);
     P.center(cx, 668.5, 'Erhalt. Bitte um pünktliche', F.ari, 8);
     P.center(cx, 678.7, 'Überweisung. Danke!', F.ari, 8);
     P.rect(50.9, 687.3, 529.3, 715.5, band);
-    P.text(52.7, 696.1, [s.telefon, s.email].filter(Boolean).join(' ·  '), F.ari, 9, c11);
+    P.text(52.7, 698.6, [s.inhaber, s.strasse, s.plzOrt].filter(Boolean).join('  ·  '), F.ari, 9, c11);
+    P.text(52.7, 710.2, [s.telefon, s.email, s.uid && 'UID ' + s.uid.replace(/^UID\s*:?\s*/i, '')].filter(Boolean).join('  ·  '), F.ari, 9, c11);
   }
 
   /* ---------------------------------------------------------------- QR-Seite */

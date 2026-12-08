@@ -108,6 +108,14 @@
           <div class="f s2 m4"><input id="r_datum" type="date"><label for="r_datum">Rechnungsdatum</label></div>
           <div class="f s2 co-prod" id="faelligWrap" hidden><input id="r_faellig" type="date"><label for="r_faellig">Fällig am</label></div>
         </div>
+        <button class="toggle-more" id="rabattBtn" type="button">+ Rabatt geben</button>
+        <div class="rabatt" id="rabattBox" hidden>
+          <div class="grid">
+            <div class="f s3 m4"><input id="r_rabatt" class="num" inputmode="decimal" placeholder=" " autocomplete="off"><label for="r_rabatt">Rabatt</label><span class="suffix" id="rabattSuffix">%</span></div>
+            <div class="f s3 m2 rabatt-seg"><div class="seg" id="rabattSeg"><button type="button" data-m="pct" class="on">%</button><button type="button" data-m="chf">CHF</button></div></div>
+          </div>
+          <div class="sum-lines" id="sumLines"></div>
+        </div>
         <div class="total-row"><span class="lbl">Total</span><span class="val" id="totalVal">0.00<small>CHF</small></span></div>
         <p class="hint" id="saveHint"></p>
       </section>
@@ -159,10 +167,11 @@
       <div class="folder" id="folder-prod"><span class="dot"></span><div><b>Productions – RA_PRODUCTIONS</b><span>nicht verbunden</span></div><button class="btn" data-pick="prod">Wählen</button></div>
       <p class="hint" id="folderHint"></p>
 
-      <h3>Absender DJ</h3>
+      <h3>Absender</h3>
+      <div class="seg sender-seg" id="senderSeg"><button type="button" data-c="dj">DJ Invoices</button><button type="button" data-c="prod">Robin Aebi Productions</button></div>
       <div class="grid" id="sender-dj"></div>
-      <h3>Absender Productions</h3>
-      <div class="grid" id="sender-prod"></div>
+      <div class="grid" id="sender-prod" hidden></div>
+      <p class="hint">Die Adresse für den QR-Einzahlungsschein wird automatisch aus Strasse / PLZ Ort übernommen.</p>
 
       <h3>Daten</h3>
       <div class="btns">

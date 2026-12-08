@@ -10,20 +10,30 @@
   /* ------------------------------------------------------------ State */
   const DEFAULT_SENDER = {
     dj: { firma: 'Robin Aebi', signatur: 'Robin', ahv: '', strasse: '', plzOrt: '', telefon: '', email: '', iban: '', bank: 'UBS Switzerland AG', twint: '', frist: 30, qrName: '', qrStreet: '', qrNr: '', qrPlz: '', qrOrt: '' },
-    prod: { firma: 'Robin Aebi Productions', signatur: 'Robin Aebi\nRobin Aebi Productions', strasse: '', plzOrt: '', telefon: '', email: '', iban: '', bank: 'UBS Switzerland AG', frist: 14, qrName: 'Robin Aebi Productions', qrStreet: '', qrNr: '', qrPlz: '', qrOrt: '' },
+    prod: { firma: 'Robin Aebi Productions', inhaber: 'Robin Aebi', uid: '', bic: 'UBSWCHZH80A', signatur: 'Robin Aebi\nRobin Aebi Productions', strasse: '', plzOrt: '', telefon: '', email: '', iban: '', bank: 'UBS Switzerland AG', frist: 14, qrName: 'Robin Aebi Productions', qrStreet: '', qrNr: '', qrPlz: '', qrOrt: '' },
   };
   let S = load();
   function load() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { }
     s.settings = s.settings || {};
-    for (const co of ['dj', 'prod']) s.settings[co] = Object.assign({}, DEFAULT_SENDER[co], s.settings[co] || {});
+    for (const co of ['dj', 'prod']) s.settings[co] = syncQR(co, Object.assign({}, DEFAULT_SENDER[co], s.settings[co] || {}));
     s.clients = s.clients || []; s.counters = s.counters || { dj: {}, prod: {} };
     s.history = s.history || []; s.ui = s.ui || { co: 'dj' }; s.items = s.items || {};
     return s;
   }
+  /* QR-Adressfelder automatisch aus Strasse / PLZ Ort ableiten – nur eine Adresse pro Firma pflegen. */
+  function syncQR(co, x) {
+    const st = String(x.strasse || '').trim().match(/^(.*?)\s+(\d+\s*[a-zA-Z]?(?:\s*[-\/]\s*\d+[a-zA-Z]?)?)$/);
+    const po = String(x.plzOrt || '').trim().match(/^(?:CH-)?(\d{4})\s+(.+)$/i);
+    if (x.strasse) { x.qrStreet = st ? st[1] : x.strasse.trim(); x.qrNr = st ? st[2] : ''; }
+    if (po) { x.qrPlz = po[1]; x.qrOrt = po[2]; }
+    if (co === 'prod') x.qrName = x.firma || x.qrName;
+    else if (!x.qrName) x.qrName = x.firma;
+    return x;
+  }
   const save = () => localStorage.setItem(KEY, JSON.stringify(S));
-  const configured = co => !!(S.settings[co].iban && S.settings[co].qrStreet);
+  const configured = co => !!(S.settings[co].iban && S.settings[co].strasse && S.settings[co].plzOrt);
 
   /* ------------------------------------------------------------ Helpers */
   const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -245,7 +255,19 @@
   }
 
   /* ------------------------------------------------------------ Form / Vorschau */
-  function total() { return co === 'dj' ? num($('#d_gage').value) : readItems().reduce((s, i) => s + i.menge * i.preis, 0); }
+  function subtotal() { return co === 'dj' ? num($('#d_gage').value) : readItems().reduce((s, i) => s + i.menge * i.preis, 0); }
+  let rabattMode = 'pct';
+  const r2 = v => Math.round(v * 100) / 100;
+  const pctText = p => (Math.round(p * 10) / 10).toString().replace(/\.0$/, '') + '%';
+  /** Rabatt aus dem Formular: { betrag (CHF), pct, label } oder null */
+  function rabatt(sub = subtotal()) {
+    if ($('#rabattBox').hidden) return null;
+    const v = num($('#r_rabatt').value); if (v <= 0 || sub <= 0) return null;
+    const betrag = rabattMode === 'pct' ? r2(sub * Math.min(v, 100) / 100) : r2(Math.min(v, sub));
+    const pct = rabattMode === 'pct' ? Math.min(v, 100) : betrag / sub * 100;
+    return { betrag, pct, label: 'Rabatt ' + pctText(pct) };
+  }
+  function total() { const sub = subtotal(), r = rabatt(sub); return r2(sub - (r ? r.betrag : 0)); }
   function djText() {
     const d = parseISO($('#d_datum').value);
     return `Robin Aebi DJ Fee - ${$('#d_event').value.trim() || '…'}${d ? ' ' + RAPdf.dmy(d) : ''}`;
@@ -255,7 +277,11 @@
     return [p, d && !p.includes(RAPdf.dmy(d)) ? RAPdf.dmy(d) : ''].filter(Boolean).join('  ');
   }
   function updateAll() {
-    const t = total();
+    const t = total(), sub = subtotal(), rb = rabatt(sub);
+    $('#rabattSuffix').textContent = rabattMode === 'pct' ? '%' : 'CHF';
+    $('#sumLines').innerHTML = rb
+      ? `<div><span>Zwischentotal</span><span>CHF ${RAPdf.fmt(sub)}</span></div><div class="minus"><span>${rabattMode === 'pct' ? rb.label : 'Rabatt (= ' + pctText(rb.pct) + ')'}</span><span>− CHF ${RAPdf.fmt(rb.betrag)}</span></div>`
+      : (num($('#r_rabatt').value) > 0 ? '' : '<div><span>Rabatt in % oder CHF eingeben – wird sofort umgerechnet</span></div>');
     const [i, dd] = RAPdf.fmt(t).split('.');
     $('#totalVal').innerHTML = `${i}.${dd}<small>CHF</small>`;
     if (co === 'dj') $('#djPreview').textContent = djText();
@@ -267,6 +293,7 @@
     $('#r_faellig').dataset.touched = '';
     $('#d_event').value = ''; $('#d_datum').value = ''; $('#d_gage').value = '';
     $('#p_projekt').value = ''; $('#p_datum').value = '';
+    $('#r_rabatt').value = ''; $('#rabattBox').hidden = true; $('#rabattBtn').textContent = '+ Rabatt geben';
     $('#items').innerHTML = ''; if (co === 'prod') addItem();
     $$('.chip').forEach(c => c.classList.remove('on'));
     await suggestNr();
@@ -444,12 +471,12 @@
     if (!c.name) { toast('Bitte Veranstalter / Kunde angeben'); $('#c_name').focus(); return; }
     const inv = { company: co, sender: S.settings[co], nr: parseInt($('#r_nr').value, 10) || 1, datum: parseISO($('#r_datum').value) || today() };
     if (co === 'dj') {
-      inv.gigDatum = parseISO($('#d_datum').value); inv.event = $('#d_event').value.trim(); inv.total = num($('#d_gage').value);
-      if (!inv.event || !inv.gigDatum || !inv.total) { toast('Event, Gig-Datum und Gage ausfüllen'); return; }
+      inv.gigDatum = parseISO($('#d_datum').value); inv.event = $('#d_event').value.trim(); inv.subtotal = subtotal(); inv.rabatt = rabatt(); inv.total = total();
+      if (!inv.event || !inv.gigDatum || !inv.subtotal) { toast('Event, Gig-Datum und Gage ausfüllen'); return; }
       inv.beschreibung = djText();
     } else {
       inv.items = readItems(); inv.projekt = $('#p_projekt').value.trim(); inv.projektDatum = parseISO($('#p_datum').value);
-      inv.titel = prodTitle() || inv.projekt; inv.total = total();
+      inv.titel = prodTitle() || inv.projekt; inv.subtotal = subtotal(); inv.rabatt = rabatt(); inv.total = total();
       inv.faellig = parseISO($('#r_faellig').value) || addDays(inv.datum, inv.sender.frist || 14);
       if (!inv.projekt || !inv.items.length || !inv.total) { toast('Projekt und mindestens eine Position mit Preis ausfüllen'); return; }
     }
@@ -483,7 +510,7 @@
         client.lastProjekt = inv.projekt; client.lastItems = inv.items.map(({ leistung, beschrieb, menge, preis }) => ({ leistung, beschrieb, menge, preis }));
         inv.items.forEach(it => { if (it.leistung) S.items[norm(it.leistung)] = { leistung: it.leistung, beschrieb: it.beschrieb, preis: it.preis }; });
       }
-      S.history.unshift({ company: co, nr: inv.nr, datum: iso(inv.datum), gigDatum: inv.gigDatum ? iso(inv.gigDatum) : null, client: client.name, kurz: client.kurz, event: inv.event, projekt: inv.projekt, total: inv.total, file: name, path: savedPath, ts: Date.now() });
+      S.history.unshift({ company: co, nr: inv.nr, datum: iso(inv.datum), gigDatum: inv.gigDatum ? iso(inv.gigDatum) : null, client: client.name, kurz: client.kurz, event: inv.event, projekt: inv.projekt, total: inv.total, rabatt: inv.rabatt ? inv.rabatt.betrag : 0, file: name, path: savedPath, ts: Date.now() });
       S.history = S.history.slice(0, 200);
       save();
       showResult(savedPath);
@@ -523,6 +550,7 @@
       nr: co === 'dj' ? String(inv.nr).padStart(3, '0') : inv.nr, betrag: RAPdf.fmt(inv.total),
       event: inv.event, projekt: (inv.titel || inv.projekt || '').replace(/\s{2,}/g, ' '), datum: RAPdf.dmy(inv.gigDatum || inv.projektDatum || inv.datum),
       faellig: RAPdf.dmy(inv.faellig || addDays(inv.datum, inv.sender.frist || 30)), frist: inv.sender.frist || (co === 'dj' ? 30 : 14),
+      rabattPct: inv.rabatt ? pctText(inv.rabatt.pct) : '', rabattChf: inv.rabatt ? RAPdf.fmt(inv.rabatt.betrag) : '',
       kontakt: (c.kontakt || '').split(/\s+/)[0], firma: (c.kurz || c.name || '').replace(/\s+(GmbH|AG|Sàrl|GbR)$/i, ''),
     };
     const m = RAMail.compose(inv.company, ctx, tone, S.settings[inv.company].signatur || S.settings[inv.company].firma);
@@ -553,8 +581,8 @@
 
   /* ------------------------------------------------------------ Einstellungen */
   const SENDER_FIELDS = {
-    dj: [['firma', 'Name', 's3'], ['signatur', 'Signatur im Mail', 's3'], ['ahv', 'AHV-Nr.', 's3'], ['telefon', 'Telefon', 's3'], ['strasse', 'Strasse Nr.', 's3'], ['plzOrt', 'PLZ Ort', 's3'], ['email', 'E-Mail', 's3'], ['twint', 'TWINT-Nr.', 's3'], ['iban', 'IBAN', 's4'], ['frist', 'Zahlungsfrist (Tage)', 's2'], ['qrName', 'QR: Kontoinhaber', 's3'], ['qrStreet', 'QR: Strasse', 's3'], ['qrNr', 'QR: Nr.', 's2'], ['qrPlz', 'QR: PLZ', 's2'], ['qrOrt', 'QR: Ort', 's2']],
-    prod: [['firma', 'Firma', 's3'], ['signatur', 'Signatur im Mail', 's3'], ['telefon', 'Telefon', 's3'], ['email', 'E-Mail', 's3'], ['strasse', 'Strasse Nr.', 's3'], ['plzOrt', 'PLZ Ort', 's3'], ['iban', 'IBAN', 's4'], ['frist', 'Zahlungsfrist (Tage)', 's2'], ['qrName', 'QR: Kontoinhaber', 's3'], ['qrStreet', 'QR: Strasse', 's3'], ['qrNr', 'QR: Nr.', 's2'], ['qrPlz', 'QR: PLZ', 's2'], ['qrOrt', 'QR: Ort', 's2']],
+    dj: [['firma', 'Name auf Rechnung', 's3'], ['qrName', 'Kontoinhaber (wie bei UBS)', 's3'], ['ahv', 'AHV-Nr.', 's3'], ['strasse', 'Strasse Nr.', 's3'], ['plzOrt', 'PLZ Ort', 's3'], ['telefon', 'Telefon', 's3'], ['email', 'E-Mail', 's3'], ['twint', 'TWINT-Nr.', 's3'], ['iban', 'IBAN (Privatkonto)', 's4'], ['frist', 'Zahlungsfrist (Tage)', 's2'], ['signatur', 'Signatur im Mail', 's6']],
+    prod: [['firma', 'Firma', 's3'], ['inhaber', 'Inhaber', 's3'], ['uid', 'UID', 's3'], ['strasse', 'Strasse Nr.', 's3'], ['plzOrt', 'PLZ Ort', 's3'], ['telefon', 'Telefon', 's3'], ['email', 'E-Mail', 's3'], ['iban', 'IBAN (Geschäftskonto)', 's4'], ['bic', 'BIC', 's2'], ['bank', 'Bank', 's3'], ['frist', 'Zahlungsfrist (Tage)', 's3'], ['signatur', 'Signatur im Mail', 's6']],
   };
   function renderSenderFields() {
     for (const c of ['dj', 'prod']) {
@@ -564,6 +592,7 @@
   }
   function readSenderFields() {
     $$('[data-s]').forEach(el => { const [c, k] = el.dataset.s.split('.'); S.settings[c][k] = k === 'frist' ? (parseInt(el.value, 10) || DEFAULT_SENDER[c].frist) : el.value.trim(); });
+    for (const c of ['dj', 'prod']) syncQR(c, S.settings[c]);
     save();
   }
   async function renderFolders() {
@@ -590,7 +619,11 @@
       suggestNr(); saveHint();
     } catch (e) { if (e.name !== 'AbortError') toast(e.message); }
   }
-  function openSettings() { renderSenderFields(); renderFolders(); $('#settings').showModal(); }
+  function senderTab(c) {
+    $$('#senderSeg button').forEach(b => b.classList.toggle('on', b.dataset.c === c));
+    $('#sender-dj').hidden = c !== 'dj'; $('#sender-prod').hidden = c !== 'prod';
+  }
+  function openSettings() { renderSenderFields(); senderTab(co); renderFolders(); $('#settings').showModal(); }
   function exportData() {
     readSenderFields();
     const blob = new Blob([JSON.stringify({ app: 'ra-rechnungen', version: 1, exported: new Date().toISOString(), settings: S.settings, clients: S.clients, counters: S.counters, items: S.items, history: S.history.slice(0, 100) }, null, 2)], { type: 'application/json' });
@@ -601,7 +634,7 @@
   async function importData(file) {
     try {
       const d = JSON.parse(await file.text());
-      if (d.settings) for (const c of ['dj', 'prod']) S.settings[c] = Object.assign({}, DEFAULT_SENDER[c], S.settings[c], d.settings[c] || {});
+      if (d.settings) for (const c of ['dj', 'prod']) S.settings[c] = syncQR(c, Object.assign({}, DEFAULT_SENDER[c], S.settings[c], d.settings[c] || {}));
       if (d.clients) for (const c of d.clients) {
         const ex = S.clients.find(x => norm(x.name) === norm(c.name));
         if (ex) Object.assign(ex, c, { id: ex.id, used: Math.max(ex.used || 0, c.used || 0) }); else S.clients.push(Object.assign({ id: uid(), co: [] }, c));
@@ -642,12 +675,29 @@
       else download();
     };
     $('#reword').onclick = compose;
+    $('#rabattBtn').onclick = () => {
+      const box = $('#rabattBox'); box.hidden = !box.hidden;
+      $('#rabattBtn').textContent = box.hidden ? '+ Rabatt geben' : '− Kein Rabatt';
+      if (!box.hidden) $('#r_rabatt').focus(); else $('#r_rabatt').value = '';
+      updateAll();
+    };
+    $('#r_rabatt').addEventListener('input', updateAll);
+    $('#rabattSeg').onclick = e => {
+      const b = e.target.closest('button'); if (!b || b.dataset.m === rabattMode) return;
+      // Wert beim Umschalten umrechnen, damit der Rabatt gleich bleibt
+      const rb = rabatt();
+      rabattMode = b.dataset.m;
+      $$('#rabattSeg button').forEach(x => x.classList.toggle('on', x === b));
+      if (rb) $('#r_rabatt').value = rabattMode === 'pct' ? String(Math.round(rb.pct * 100) / 100) : rb.betrag.toFixed(2);
+      updateAll();
+    };
     $('#toneSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; tone = b.dataset.tone; $$('#toneSeg button').forEach(x => x.classList.toggle('on', x === b)); compose(); };
     $('#sharePdf').onclick = sharePdf;
     $('#mailto').onclick = mailto;
     $('#copyMail').onclick = () => navigator.clipboard.writeText(`${$('#m_subject').value}\n\n${$('#m_body').value}`).then(() => toast('Text kopiert'));
     $('#settingsBtn').onclick = openSettings;
     $('#closeSettings').onclick = () => { readSenderFields(); $('#settings').close(); welcomeCheck(); };
+    $('#senderSeg').onclick = e => { const b = e.target.closest('button'); if (b) { readSenderFields(); senderTab(b.dataset.c); } };
     $('#saveSettings').onclick = () => { readSenderFields(); $('#settings').close(); welcomeCheck(); toast('✓ Gespeichert'); };
     $('#historyBtn').onclick = () => { renderHistory(); $('#history').showModal(); };
     $('#closeHistory').onclick = () => $('#history').close();
