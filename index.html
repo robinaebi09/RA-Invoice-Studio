@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>RA Rechnungen</title>
+  <meta name="theme-color" content="#050507">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Rechnungen">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body data-co="dj">
+  <div class="liquid" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <div class="wrap">
+    <header class="hero">
+      <button class="icon-btn left" id="historyBtn" title="Zuletzt erstellt" aria-label="Zuletzt erstellt">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+      </button>
+      <div class="logo3d" id="logo3d" aria-label="Robin Aebi"><div class="logo-stage" id="logoStage"><div class="logo-shine"></div></div></div>
+      <div class="logo-floor"></div>
+      <div class="eyebrow">Invoice Studio</div>
+      <button class="icon-btn right" id="settingsBtn" title="Einstellungen" aria-label="Einstellungen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <div class="pill" aria-hidden="true"></div>
+      <button role="tab" data-co="dj" aria-selected="true">DJ Invoices<small>Robin Aebi</small></button>
+      <button role="tab" data-co="prod" aria-selected="false">Productions<small>Robin Aebi Productions</small></button>
+    </nav>
+
+    <!-- Onboarding -->
+    <section class="card welcome" id="welcome" hidden>
+      <h1>Willkommen 👋</h1>
+      <p>Einmal deine Daten laden (Absender, IBANs, gespeicherte Adressen, Rechnungsnummern). Die Datei liegt in deiner Dropbox unter <b>RA_ADMINISTRATIV/RA_Rechnungs-App Einstellungen.json</b>. Die Daten bleiben nur auf diesem Gerät.</p>
+      <div class="btns"><label class="btn primary" for="importFile">Einstellungs-Datei laden</label><button class="btn ghost" id="manualSetup">Selbst ausfüllen</button></div>
+    </section>
+
+    <main id="main">
+      <!-- Offene Gigs (nur DJ, wenn Gigs-Liste verbunden) -->
+      <section class="card co-dj reveal" id="gigsCard" hidden>
+        <h2><span class="num">★</span>Offene Gigs aus deiner Gigs-Liste</h2>
+        <div class="chips" id="gigChips"></div>
+      </section>
+
+      <section class="card reveal" id="clientCard">
+        <h2><span class="num">1</span><span id="clientTitle">Veranstalter</span></h2>
+        <div class="grid">
+          <div class="f" id="comboWrap">
+            <input id="c_name" placeholder=" " autocomplete="off" spellcheck="false">
+            <label for="c_name">Firma / Name</label>
+            <div class="combo-list" id="comboList" hidden></div>
+          </div>
+          <div class="f s4 m4"><input id="c_strasse" placeholder=" " autocomplete="off"><label for="c_strasse">Strasse Nr.</label></div>
+          <div class="f s2 m2"><input id="c_land" placeholder=" " maxlength="2" autocomplete="off"><label for="c_land">Land</label></div>
+          <div class="f"><input id="c_plzOrt" placeholder=" " autocomplete="off"><label for="c_plzOrt">PLZ Ort</label></div>
+          <div class="f s3"><input id="c_email" type="email" placeholder=" " autocomplete="off"><label for="c_email">E-Mail (für den Versand)</label></div>
+          <div class="f s3"><input id="c_kontakt" placeholder=" " autocomplete="off"><label for="c_kontakt">Kontaktperson (Vorname)</label></div>
+        </div>
+        <button class="toggle-more" id="moreBtn" type="button">+ Zusatzzeilen (c/o, VAT, …)</button>
+        <div class="grid" id="moreFields" hidden style="margin-top:8px">
+          <div class="f s3"><input id="c_zusatz" placeholder=" " autocomplete="off"><label for="c_zusatz">Zeile über Strasse (c/o, Person)</label></div>
+          <div class="f s3"><input id="c_extra" placeholder=" " autocomplete="off"><label for="c_extra">Zeile unter Ort (VAT, Land)</label></div>
+          <div class="f s3"><input id="c_kurz" placeholder=" " autocomplete="off"><label for="c_kurz">Kurzname für Dateiname</label></div>
+        </div>
+      </section>
+
+      <!-- DJ -->
+      <section class="card co-dj reveal" id="djCard">
+        <h2><span class="num">2</span>Gig</h2>
+        <div class="grid">
+          <div class="f"><input id="d_event" placeholder=" " autocomplete="off" list="eventList"><label for="d_event">Event</label></div>
+          <div class="f s3 m3"><input id="d_datum" type="date"><label for="d_datum">Gig-Datum</label></div>
+          <div class="f s3 m3"><input id="d_gage" class="num" inputmode="decimal" placeholder=" " autocomplete="off"><label for="d_gage">Gage</label><span class="suffix">CHF</span></div>
+        </div>
+        <datalist id="eventList"></datalist>
+        <div class="preview-line" id="djPreview">Robin Aebi DJ Fee - …</div>
+      </section>
+
+      <!-- Productions -->
+      <section class="card co-prod reveal" id="prodCard" hidden>
+        <h2><span class="num">2</span>Projekt</h2>
+        <div class="grid">
+          <div class="f s4"><input id="p_projekt" placeholder=" " autocomplete="off" list="projektList"><label for="p_projekt">Projekt / Event</label></div>
+          <div class="f s2"><input id="p_datum" type="date"><label for="p_datum">Projekt-Datum</label></div>
+        </div>
+        <datalist id="projektList"></datalist>
+        <h2 style="margin-top:22px"><span class="num">3</span>Positionen</h2>
+        <div class="items" id="items"></div>
+        <datalist id="leistungList"></datalist>
+        <button class="add-item" id="addItem" type="button">+ Position hinzufügen</button>
+      </section>
+
+      <section class="card reveal" id="metaCard">
+        <h2><span class="num" id="metaNum">3</span>Rechnung</h2>
+        <div class="grid">
+          <div class="f s2 m2"><input id="r_nr" class="num" inputmode="numeric" placeholder=" " style="padding-right:14px"><label for="r_nr">Nr.</label></div>
+          <div class="f s2 m4"><input id="r_datum" type="date"><label for="r_datum">Rechnungsdatum</label></div>
+          <div class="f s2 co-prod" id="faelligWrap" hidden><input id="r_faellig" type="date"><label for="r_faellig">Fällig am</label></div>
+        </div>
+        <div class="total-row"><span class="lbl">Total</span><span class="val" id="totalVal">0.00<small>CHF</small></span></div>
+        <p class="hint" id="saveHint"></p>
+      </section>
+
+      <button class="cta" id="createBtn" type="button">Rechnung erstellen</button>
+
+      <section class="card" id="resultCard" hidden>
+        <div class="result-head">
+          <div class="check"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div><b id="resTitle">Rechnung erstellt</b><span id="resPath"></span></div>
+        </div>
+        <div class="paper" id="paper"></div>
+        <div class="btns">
+          <a class="btn" id="openPdf" target="_blank" rel="noopener">PDF öffnen</a>
+          <button class="btn" id="savePdf" type="button">Speichern / Teilen</button>
+        </div>
+      </section>
+
+      <section class="card" id="mailCard" hidden>
+        <div class="row-between">
+          <h2 style="margin:0"><span class="num">✉</span>E-Mail an Auftraggeber</h2>
+          <div class="seg" id="toneSeg"><button data-tone="ihr">Ihr</button><button data-tone="du">Du</button><button data-tone="sie">Sie</button></div>
+        </div>
+        <div class="grid">
+          <div class="f"><input id="m_to" type="email" placeholder=" "><label for="m_to">An</label></div>
+          <div class="f"><input id="m_subject" placeholder=" "><label for="m_subject">Betreff</label></div>
+          <div class="f"><textarea id="m_body" placeholder=" " rows="9"></textarea><label for="m_body">Nachricht</label></div>
+        </div>
+        <div class="btns">
+          <button class="btn ghost" id="reword" type="button">✦ Anders formulieren</button>
+          <button class="btn primary" id="sharePdf" type="button">Mail mit PDF senden</button>
+          <button class="btn" id="mailto" type="button">Mail-App öffnen</button>
+          <button class="btn ghost" id="copyMail" type="button">Text kopieren</button>
+        </div>
+        <p class="hint" id="mailHint"></p>
+      </section>
+    </main>
+    <footer>Robin Aebi · Robin Aebi Productions</footer>
+  </div>
+
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+
+  <dialog id="settings">
+    <div class="dlg-inner">
+      <div class="dlg-top"><h2>Einstellungen</h2><button class="icon-btn" style="position:static" id="closeSettings" aria-label="Schliessen">✕</button></div>
+
+      <h3>Ordner (automatisch speichern)</h3>
+      <div class="folder" id="folder-dj"><span class="dot"></span><div><b>DJ – RA_ADMINISTRATIV</b><span>nicht verbunden</span></div><button class="btn" data-pick="dj">Wählen</button></div>
+      <div class="folder" id="folder-prod"><span class="dot"></span><div><b>Productions – RA_PRODUCTIONS</b><span>nicht verbunden</span></div><button class="btn" data-pick="prod">Wählen</button></div>
+      <p class="hint" id="folderHint"></p>
+
+      <h3>Absender DJ</h3>
+      <div class="grid" id="sender-dj"></div>
+      <h3>Absender Productions</h3>
+      <div class="grid" id="sender-prod"></div>
+
+      <h3>Daten</h3>
+      <div class="btns">
+        <label class="btn" for="importFile">Importieren</label>
+        <button class="btn" id="exportBtn" type="button">Exportieren (Backup / fürs Handy)</button>
+      </div>
+      <p class="hint">Adressen, Rechnungsnummern und Absender sind nur in diesem Browser gespeichert. Mit „Exportieren“ bekommst du eine Datei, die du auf dem Handy wieder importieren kannst.</p>
+      <div class="btns"><button class="btn ghost" id="saveSettings" type="button">Speichern & schliessen</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="history">
+    <div class="dlg-inner">
+      <div class="dlg-top"><h2>Zuletzt erstellt</h2><button class="icon-btn" style="position:static" id="closeHistory" aria-label="Schliessen">✕</button></div>
+      <div id="historyList" style="margin-top:16px"></div>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/pdf-lib.min.js"></script>
+  <script src="vendor/fontkit.umd.min.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="js/mail.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
