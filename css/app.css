@@ -259,3 +259,17 @@ footer { text-align: center; color: var(--ink-3); font-size: 11px; letter-spacin
 .sender-seg { display: flex; margin-bottom: 14px; }
 .sender-seg button { flex: 1; }
 .f.s6 { grid-column: span 6; }
+
+/* Rechnungen / Status */
+.icon-btn .badge { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #0b0b0d; font-size: 11px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 14px var(--accent); }
+.cta.finish { margin-top: 18px; }
+.inv { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 18px; border: 1px solid var(--line); background: rgba(0,0,0,.25); margin-bottom: 10px; }
+.inv.over { border-color: rgba(255,107,107,.45); }
+.inv.bezahlt { opacity: .7; }
+.inv-main { flex: 1; min-width: 0; } .inv-main b { display: block; font-size: 14px; } .inv-main span { display: block; font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+.inv-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; } .inv-side b { font-size: 15px; white-space: nowrap; }
+.pill { display: inline-block; margin-top: 6px; font-style: normal; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 9px; background: rgba(255,255,255,.08); color: var(--ink-2); }
+.pill.ok { background: rgba(76,227,139,.15); color: #4ce38b; } .pill.wait { background: rgba(244,189,62,.15); color: #f4bd3e; } .pill.bad { background: rgba(255,107,107,.15); color: #ff6b6b; }
+.btn.sm { flex: none; padding: 8px 12px; border-radius: 12px; font-size: 13px; }
+.check-row { display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--ink-2); margin: 4px 2px 0; cursor: pointer; }
+.check-row input { width: 18px; height: 18px; accent-color: var(--accent); }

@@ -22,7 +22,7 @@
 
   <div class="wrap">
     <header class="hero">
-      <button class="icon-btn left" id="historyBtn" title="Zuletzt erstellt" aria-label="Zuletzt erstellt">
+      <button class="icon-btn left" id="historyBtn" title="Rechnungen (offen / bezahlt)" aria-label="Rechnungen"><span class="badge" id="openBadge" hidden></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
       </button>
       <div class="logo3d" id="logo3d" aria-label="Robin Aebi"><div class="logo-stage" id="logoStage"><div class="logo-shine"></div></div></div>
@@ -152,6 +152,8 @@
         </div>
         <p class="hint" id="mailHint"></p>
       </section>
+
+      <button class="cta finish" id="finishBtn" type="button" hidden>✓ Fertig – Rechnung abschliessen</button>
     </main>
     <footer>Robin Aebi · Robin Aebi Productions</footer>
   </div>
@@ -166,6 +168,11 @@
       <div class="folder" id="folder-dj"><span class="dot"></span><div><b>DJ – RA_ADMINISTRATIV</b><span>nicht verbunden</span></div><button class="btn" data-pick="dj">Wählen</button></div>
       <div class="folder" id="folder-prod"><span class="dot"></span><div><b>Productions – RA_PRODUCTIONS</b><span>nicht verbunden</span></div><button class="btn" data-pick="prod">Wählen</button></div>
       <p class="hint" id="folderHint"></p>
+
+      <h3>Buchhaltung (Excel)</h3>
+      <div class="folder" id="xl-dj"><span class="dot"></span><div><b>DJ – RA GIGS List.xlsx</b><span>nicht verbunden</span></div><button class="btn" data-pickxl="dj">Andere Datei</button></div>
+      <div class="folder" id="xl-prod"><span class="dot"></span><div><b>Productions – Buchhaltung.xlsx</b><span>nicht verbunden</span></div><button class="btn" data-pickxl="prod">Andere Datei</button></div>
+      <p class="hint">Wird automatisch im gewählten Ordner gefunden. Vor jeder Änderung legt die App pro Tag ein Backup in <b>_Backups Rechnungs-App</b> an. Formeln und Formatierung bleiben erhalten.</p>
 
       <h3>Absender</h3>
       <div class="seg sender-seg" id="senderSeg"><button type="button" data-c="dj">DJ Invoices</button><button type="button" data-c="prod">Robin Aebi Productions</button></div>
@@ -183,10 +190,23 @@
     </div>
   </dialog>
 
+  <dialog id="closeDlg">
+    <div class="dlg-inner">
+      <div class="dlg-top"><h2 id="clTitle">Abschliessen</h2><button class="icon-btn" style="position:static" id="clCancel" aria-label="Schliessen">✕</button></div>
+      <p class="hint" id="clSum" style="font-size:14px"></p>
+      <h3>Buchhaltung</h3>
+      <div id="clXl"></div>
+      <div class="btns"><button class="btn primary" id="clGo" type="button">✓ Abschliessen</button></div>
+      <p class="hint">Danach steht die Rechnung unter <b>Rechnungen</b> als <b>offen</b>, bis du sie auf <b>bezahlt</b> setzt – das wird dann auch in Excel nachgetragen.</p>
+    </div>
+  </dialog>
+
   <dialog id="history">
     <div class="dlg-inner">
-      <div class="dlg-top"><h2>Zuletzt erstellt</h2><button class="icon-btn" style="position:static" id="closeHistory" aria-label="Schliessen">✕</button></div>
-      <div id="historyList" style="margin-top:16px"></div>
+      <div class="dlg-top"><h2>Rechnungen</h2><button class="icon-btn" style="position:static" id="closeHistory" aria-label="Schliessen">✕</button></div>
+      <div class="seg sender-seg" id="histSeg" style="margin-top:16px"><button type="button" data-f="offen">Offen</button><button type="button" data-f="bezahlt">Bezahlt</button><button type="button" data-f="alle">Alle</button></div>
+      <p class="hint" id="histSum"></p>
+      <div id="historyList" style="margin-top:12px"></div>
     </div>
   </dialog>
 
@@ -197,6 +217,8 @@
   <script src="vendor/qrcode.js"></script>
   <script src="js/pdf.js"></script>
   <script src="js/mail.js"></script>
+  <script src="vendor/fflate.min.js"></script>
+  <script src="js/excel.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

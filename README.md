@@ -44,3 +44,11 @@ Adressen, die du am Handy neu erfasst, kannst du über ⚙︎ → **Exportieren*
 
 Statische Seite ohne Build-Schritt. PDF: pdf-lib + fontkit. QR: qrcode-generator. Gigs-Liste: SheetJS (wird erst bei Bedarf geladen).
 Schriften: Carlito (Calibri-kompatibel, OFL) und Liberation Sans (Arial-kompatibel, OFL), beide auf Latin-Zeichen reduziert.
+
+## Abschliessen, offen / bezahlt, Buchhaltung
+
+- Nach dem Mail: **„Fertig – Rechnung abschliessen“** → Status *offen*. Unter **Rechnungen** (Knopf oben links, Zahl = offene) auf **✓ Bezahlt** tippen.
+- In Chrome am Mac schreibt die App dabei direkt in die Excel-Dateien (nur einzelne Zellen, Formeln/Formatierung bleiben):
+  - DJ: `RA GIGS List.xlsx`, Blatt `Bookings <Jahr>`, Zeile per Gig-Datum + Name → Spalte R „Rechnung …“, Spalte O „Gage erhalten“ bei Abweichung.
+  - Productions: `…Buchhaltung….xlsx`, Blatt `Aufträge <Jahr>`, bestehende Zeile (Auftraggeber + Projekt) oder erste freie Zeile im Monatsblock → C–K, Zahlungsstatus unbezahlt/bezahlt.
+- Vor jeder Änderung: 1 Backup pro Tag in `_Backups Rechnungs-App/`. Ist die Datei in Excel offen (`~$`-Datei), wird nichts geschrieben.

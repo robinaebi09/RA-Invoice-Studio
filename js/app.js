@@ -19,7 +19,7 @@
     s.settings = s.settings || {};
     for (const co of ['dj', 'prod']) s.settings[co] = syncQR(co, Object.assign({}, DEFAULT_SENDER[co], s.settings[co] || {}));
     s.clients = s.clients || []; s.counters = s.counters || { dj: {}, prod: {} };
-    s.history = s.history || []; s.ui = s.ui || { co: 'dj' }; s.items = s.items || {};
+    s.history = s.history || []; s.history.forEach(h => { h.id = h.id || Math.random().toString(36).slice(2, 10); }); s.ui = s.ui || { co: 'dj' }; s.items = s.items || {};
     return s;
   }
   /* QR-Adressfelder automatisch aus Strasse / PLZ Ort ableiten – nur eine Adresse pro Firma pflegen. */
@@ -127,6 +127,7 @@
   /* ------------------------------------------------------------ Tabs */
   let co = S.ui.co || 'dj';
   function setCo(next, first) {
+    setTimeout(() => renderBadge && renderBadge(), 0);
     co = next; S.ui.co = co; save();
     document.body.dataset.co = co;
     $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.co === co));
@@ -510,10 +511,14 @@
         client.lastProjekt = inv.projekt; client.lastItems = inv.items.map(({ leistung, beschrieb, menge, preis }) => ({ leistung, beschrieb, menge, preis }));
         inv.items.forEach(it => { if (it.leistung) S.items[norm(it.leistung)] = { leistung: it.leistung, beschrieb: it.beschrieb, preis: it.preis }; });
       }
-      S.history.unshift({ company: co, nr: inv.nr, datum: iso(inv.datum), gigDatum: inv.gigDatum ? iso(inv.gigDatum) : null, client: client.name, kurz: client.kurz, event: inv.event, projekt: inv.projekt, total: inv.total, rabatt: inv.rabatt ? inv.rabatt.betrag : 0, file: name, path: savedPath, ts: Date.now() });
+      const hEntry = { id: uid(), status: 'erstellt', company: co, nr: inv.nr, datum: iso(inv.datum), gigDatum: inv.gigDatum ? iso(inv.gigDatum) : null, projektDatum: inv.projektDatum ? iso(inv.projektDatum) : null,
+        faellig: iso(inv.faellig || addDays(inv.datum, inv.sender.frist || 30)), client: client.name, kurz: client.kurz, kontakt: client.kontakt || '', suche: client.suche || [],
+        event: inv.event, projekt: inv.projekt, leistungen: inv.items ? inv.items.map(i => i.leistung).filter(Boolean).join(', ') : '',
+        total: inv.total, rabatt: inv.rabatt ? inv.rabatt.betrag : 0, file: name, path: savedPath, ts: Date.now() };
+      S.history.unshift(hEntry); last.hid = hEntry.id;
       S.history = S.history.slice(0, 200);
       save();
-      showResult(savedPath);
+      showResult(savedPath); renderBadge();
       gigs = gigs.filter(g => !(g.datum && inv.gigDatum && +g.datum === +inv.gigDatum)); renderGigs();
     } catch (e) {
       console.error(e); toast('Fehler: ' + e.message, 6000);
@@ -532,7 +537,7 @@
     $('#openPdf').href = last.url;
     $('#paper').innerHTML = MOBILE ? `<iframe title="Vorschau" src="${last.url}#view=FitH"></iframe>` : `<iframe title="Vorschau" src="${last.url}#toolbar=0&view=FitH"></iframe>`;
     $('#paper').style.display = MOBILE ? 'none' : '';
-    $('#mailCard').hidden = false;
+    $('#mailCard').hidden = false; $('#finishBtn').hidden = false;
     $('#m_to').value = last.inv.client.email || '';
     $$('#toneSeg button').forEach(b => b.classList.toggle('on', b.dataset.tone === tone));
     compose();
@@ -606,6 +611,15 @@
       box.classList.add(ok ? 'ok' : 'wait');
       span.textContent = `📁 ${h.name}` + (ok ? ' – verbunden' : ' – Zugriff beim nächsten Erstellen bestätigen');
     }
+    for (const c of ['dj', 'prod']) {
+      const box = $('#xl-' + c), span = box.querySelector('span:not(.dot)');
+      box.classList.remove('ok', 'wait');
+      if (!FS) { span.textContent = 'Nur in Chrome am Mac'; box.querySelector('button').hidden = true; continue; }
+      let h = null; try { h = await xlHandle(c, false); } catch (e) { }
+      if (h) { box.classList.add('ok'); span.textContent = '📊 ' + h.fh.name + ' – verbunden'; }
+      else if (XL[c] || handles[c]) { box.classList.add('wait'); span.textContent = (XL[c] ? XL[c].name : 'automatisch im Ordner') + ' – Zugriff beim nächsten Abschliessen bestätigen'; }
+      else span.textContent = 'nicht verbunden';
+    }
     $('#folderHint').innerHTML = FS ? 'DJ: Ordner <b>RA_ADMINISTRATIV</b> wählen (dann werden auch offene Gigs aus der Gigs-Liste angezeigt). Productions: Ordner <b>RA_PRODUCTIONS</b> in iCloud Drive wählen.' : '';
   }
   async function pickFolder(c) {
@@ -651,9 +665,226 @@
     const need = !configured('dj') && !configured('prod');
     $('#welcome').hidden = !need; $('#main').style.display = need ? 'none' : '';
   }
+  /* ------------------------------------------------------------ Buchhaltung (Excel) */
+  const XL = { dj: null, prod: null }; // explizit gewählte Excel-Dateien
+  const XL_LABEL = { dj: 'Gigs-Liste', prod: 'Buchhaltung' };
+  const sim = (a, b) => { a = norm(a).replace(/ /g, ''); b = norm(b).replace(/ /g, ''); return a.length > 2 && b.length > 2 && (a.includes(b) || b.includes(a)); };
+  const nrText = h => h.company === 'dj' ? String(h.nr).padStart(3, '0') : String(h.nr);
+
+  async function xlHandle(c, ask) {
+    let fh = XL[c], dir = null;
+    if (!fh && FS && handles[c] && (await perm(handles[c], ask))) {
+      const root = handles[c];
+      if (c === 'dj') { try { fh = await root.getFileHandle('RA GIGS List.xlsx'); dir = root; } catch (e) { } }
+      else for await (const e of entries(root)) if (e.kind === 'file' && /buchhaltung.*\.xlsx$/i.test(e.name) && !e.name.startsWith('~$')) { fh = e; dir = root; break; }
+    }
+    if (!fh) return null;
+    if (!(await perm(fh, ask))) return null;
+    return { fh, dir };
+  }
+  async function xlOpen(c, ask) {
+    const h = await xlHandle(c, ask); if (!h) return null;
+    const f = await h.fh.getFile();
+    return { ...h, name: f.name, book: RAExcel.load(await f.arrayBuffer()) };
+  }
+  async function xlWrite(x) {
+    if (x.dir) {
+      if (await hasFile(x.dir, '~$' + x.name)) throw new Error(`„${x.name}“ ist gerade in Excel offen – bitte schliessen und nochmals versuchen`);
+      try { // 1 Backup pro Tag
+        const bd = await x.dir.getDirectoryHandle('_Backups Rechnungs-App', { create: true });
+        const bn = `${x.name.replace(/\.xlsx$/i, '')} ${iso(today())}.xlsx`;
+        if (!(await hasFile(bd, bn))) { const w = await (await bd.getFileHandle(bn, { create: true })).createWritable(); await w.write(await (await x.fh.getFile()).arrayBuffer()); await w.close(); }
+      } catch (e) { console.warn('Backup', e); }
+    }
+    const w = await x.fh.createWritable(); await w.write(x.book.save()); await w.close();
+  }
+
+  /** Zeile in der Gigs-Liste suchen */
+  function djFind(book, h) {
+    const gd = parseISO(h.gigDatum); if (!gd) return null;
+    const sheet = `Bookings ${gd.getFullYear()}`; if (!book.sheetNames.includes(sheet)) return null;
+    const c = book.cells(sheet), keys = [h.kurz, h.client, h.event, ...(h.suche || [])].filter(Boolean);
+    let best = null;
+    for (let r = 5; r < 600; r++) {
+      const d = c['C' + r]; if (!d || typeof d.v !== 'number') continue;
+      const diff = Math.abs(RAExcel.fromSerial(d.v) - gd) / 864e5; if (diff > 1.5) continue;
+      const names = ['F', 'G', 'H'].map(k => c[k + r] && c[k + r].v).filter(v => typeof v === 'string' && v.trim());
+      const score = (diff < .5 ? 2 : 0) + (names.some(n => keys.some(k => sim(n, k))) ? 3 : 0);
+      if (!best || score > best.score) best = { row: r, score, names };
+    }
+    if (!best || best.score < 2) return null;
+    const v = k => c[k + best.row] ? c[k + best.row].v : null;
+    return { sheet, row: best.row, sure: best.score >= 3, label: best.names.slice(0, 2).join(' · '), liste: v('N'), erhalten: v('O'), status: v('R') };
+  }
+  /** Zeile in der Productions-Buchhaltung suchen (bestehend oder freie Zeile im richtigen Monat) */
+  function prodFind(book, h) {
+    const d = parseISO(h.projektDatum) || parseISO(h.datum);
+    const sheet = `Aufträge ${d.getFullYear()}`; if (!book.sheetNames.includes(sheet)) return { error: `Blatt „${sheet}“ fehlt in der Buchhaltung` };
+    const c = book.cells(sheet);
+    const v = (k, r) => c[k + r] ? c[k + r].v : null;
+    const heads = [];
+    for (let r = 1; r < 600; r++) { const b = v('B', r); if (typeof b === 'string' && /^\d{2}\s+\D/.test(b) && !(c['B' + r] || {}).f) heads.push({ row: r, m: +b.slice(0, 2), label: b }); }
+    const rowsOf = i => { const out = []; const end = heads[i + 1] ? heads[i + 1].row : 600; for (let r = heads[i].row + 1; r < end; r++) if ((c['B' + r] || {}).f || (c['L' + r] || {}).f) out.push(r); return out; };
+    for (let i = 0; i < heads.length; i++) for (const r of rowsOf(i)) {
+      if (sim(v('D', r), h.kurz || h.client) && sim(v('E', r), h.projekt) || (h.xl && h.xl.row === r && sim(v('E', r), h.projekt)))
+        return { sheet, row: r, isNew: false, monat: heads[i].label, wert: v('H', r), status: v('I', r), label: [v('D', r), v('E', r)].filter(Boolean).join(' · ') };
+    }
+    const i = heads.findIndex(x => x.m === d.getMonth() + 1);
+    if (i < 0) return { error: `Monat ${d.getMonth() + 1} fehlt im Blatt „${sheet}“` };
+    const free = rowsOf(i).find(r => v('E', r) == null || v('E', r) === '');
+    if (!free) return { error: `Im ${heads[i].label}-Block ist keine Zeile mehr frei – bitte in Excel eine Zeile einfügen`, monat: heads[i].label };
+    return { sheet, row: free, isNew: true, monat: heads[i].label };
+  }
+
+  /** Was beim Abschliessen / Bezahlen in Excel geschrieben wird */
+  function xlChanges(c, x, h, status, fixAmount) {
+    const ch = [];
+    if (c === 'dj') {
+      const f = x.found;
+      const datum = status === 'bezahlt' ? RAPdf.dmy(parseISO(h.bezahltAm) || today()) : RAPdf.dmy(parseISO(h.abgeschlossen) || today());
+      ch.push([f.sheet, 'R' + f.row, `Rechnung ${nrText(h)} · ${status === 'bezahlt' ? 'bezahlt ' + datum : 'offen (versendet ' + datum + ')'}`]);
+      if (x.book.cells(f.sheet).R4 == null || !x.book.cells(f.sheet).R4.v) ch.push([f.sheet, 'R4', 'Rechnung', { style: (x.book.cells(f.sheet).Q4 || {}).s }]);
+      if ((fixAmount || status === 'bezahlt') && Number(f.erhalten) !== h.total) ch.push([f.sheet, 'O' + f.row, h.total]);
+    } else {
+      const f = x.found;
+      if (f.isNew) {
+        const art = x.book.validationList(f.sheet, 'F'), it = (h.leistungen || '').split(', ');
+        ch.push([f.sheet, 'C' + f.row, parseISO(h.projektDatum) || parseISO(h.datum)], [f.sheet, 'D' + f.row, h.kurz || h.client], [f.sheet, 'E' + f.row, h.projekt]);
+        const a = art.find(a => it.some(l => sim(l, a))); if (a) ch.push([f.sheet, 'F' + f.row, a]);
+        if (h.leistungen) ch.push([f.sheet, 'G' + f.row, h.leistungen]);
+        ch.push([f.sheet, 'H' + f.row, h.total]);
+        if (h.kontakt) ch.push([f.sheet, 'J' + f.row, h.kontakt]);
+      } else if (fixAmount && Number(f.wert) !== h.total) ch.push([f.sheet, 'H' + f.row, h.total]);
+      ch.push([f.sheet, 'I' + f.row, status === 'bezahlt' ? 'bezahlt' : 'unbezahlt']);
+      const cells = x.book.cells(f.sheet);
+      if (f.isNew || !(cells['K' + f.row] || {}).v) ch.push([f.sheet, 'K' + f.row, parseISO(h.datum)]);
+    }
+    return ch;
+  }
+
+  /** Excel öffnen + Zeile suchen. Gibt {x, info} zurück; info = Text für die Anzeige */
+  async function xlPrepare(h, ask) {
+    const c = h.company;
+    let x = null;
+    try { x = await xlOpen(c, ask); } catch (e) { return { info: `${XL_LABEL[c]} konnte nicht gelesen werden: ${e.message}`, bad: true }; }
+    if (!x) return { info: FS ? `${XL_LABEL[c]} nicht verbunden – in den Einstellungen wählen.` : `${XL_LABEL[c]} kann nur in Chrome am Mac aktualisiert werden.`, bad: true };
+    x.found = c === 'dj' ? djFind(x.book, h) : prodFind(x.book, h);
+    if (!x.found) return { x: null, info: `Gig am ${RAPdf.dmy(parseISO(h.gigDatum))} nicht in der Gigs-Liste gefunden – Excel bleibt unverändert.`, bad: true };
+    if (x.found.error) return { x: null, info: x.found.error, bad: true };
+    return { x };
+  }
+
+  /* --- Abschliessen-Dialog */
+  let closing = null; // { h, x }
+  async function openClose(h) {
+    closing = { h, x: null };
+    $('#clTitle').textContent = `Rechnung ${nrText(h)} abschliessen`;
+    $('#clSum').innerHTML = `<b>${esc(h.client)}</b> · ${esc(h.event || h.projekt || '')} · <b>CHF ${RAPdf.fmt(h.total)}</b>${h.rabatt ? ` (inkl. Rabatt CHF ${RAPdf.fmt(h.rabatt)})` : ''}`;
+    $('#clXl').innerHTML = '<div class="folder wait"><span class="dot"></span><div><b>Buchhaltung wird geprüft …</b></div></div>';
+    $('#closeDlg').showModal();
+    const p = await xlPrepare(h, true);
+    closing.x = p.x;
+    if (!p.x) { $('#clXl').innerHTML = `<div class="folder"><span class="dot"></span><div><b>Nur in der App</b><span>${esc(p.info)}</span></div></div>`; return; }
+    const f = p.x.found, c = h.company;
+    let html = '', diff = false;
+    if (c === 'dj') {
+      const ref = Number(f.erhalten) || Number(f.liste) || 0; diff = ref !== h.total;
+      html = `<div class="folder ${diff ? 'wait' : 'ok'}"><span class="dot"></span><div><b>Gigs-Liste · Zeile ${f.row}${f.sure ? '' : ' (bitte prüfen)'}</b><span>${esc(f.label)} · Liste CHF ${RAPdf.fmt(f.liste || 0)} · erhalten CHF ${RAPdf.fmt(f.erhalten || 0)}</span>
+        <span>${diff ? `⚠︎ Abweichung zur Rechnung (CHF ${RAPdf.fmt(h.total)})` : '✓ Betrag stimmt mit der Rechnung überein'}</span></div></div>`;
+      if (diff) html += `<label class="check-row"><input type="checkbox" id="clFix" checked> „Gage erhalten“ auf CHF ${RAPdf.fmt(h.total)} setzen</label>`;
+      html += `<p class="hint">Spalte R bekommt „Rechnung ${nrText(h)} · offen“.</p>`;
+    } else if (f.isNew) {
+      html = `<div class="folder ok"><span class="dot"></span><div><b>Buchhaltung · neue Zeile ${f.row} (${esc(f.monat)})</b><span>${esc(h.kurz || h.client)} · ${esc(h.projekt)} · CHF ${RAPdf.fmt(h.total)} · unbezahlt</span></div></div>`;
+    } else {
+      diff = Number(f.wert) !== h.total;
+      html = `<div class="folder ${diff ? 'wait' : 'ok'}"><span class="dot"></span><div><b>Buchhaltung · Zeile ${f.row} (${esc(f.monat)})</b><span>${esc(f.label)} · Auftragswert CHF ${RAPdf.fmt(f.wert || 0)}${f.status ? ' · ' + esc(f.status) : ''}</span>
+        <span>${diff ? `⚠︎ Abweichung zur Rechnung (CHF ${RAPdf.fmt(h.total)})` : '✓ Betrag stimmt mit der Rechnung überein'}</span></div></div>`;
+      if (diff) html += `<label class="check-row"><input type="checkbox" id="clFix" checked> Auftragswert auf CHF ${RAPdf.fmt(h.total)} setzen</label>`;
+    }
+    $('#clXl').innerHTML = html;
+  }
+  async function doClose() {
+    if (!closing) return;
+    const { h, x } = closing, btn = $('#clGo');
+    btn.disabled = true;
+    try {
+      h.abgeschlossen = iso(today());
+      if (x) {
+        if (!(await perm(x.fh, true))) throw new Error('Kein Schreibzugriff auf die Excel-Datei');
+        const fix = $('#clFix') ? $('#clFix').checked : false;
+        for (const [s, ref, val, opt] of xlChanges(h.company, x, h, 'offen', fix)) x.book.set(s, ref, val, opt);
+        await xlWrite(x);
+        h.xl = { sheet: x.found.sheet, row: x.found.row };
+      }
+      h.status = 'offen'; save(); renderBadge();
+      $('#closeDlg').close();
+      toast(x ? `✓ Abgeschlossen – in ${XL_LABEL[h.company]} eingetragen (Zeile ${h.xl.row})` : '✓ Abgeschlossen – Rechnung ist jetzt offen', 4500);
+      if (last && last.hid === h.id) {
+        last = null; $('#resultCard').hidden = true; $('#mailCard').hidden = true;
+        await resetForm(); window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      if ($('#history').open) renderHistory();
+    } catch (e) { h.abgeschlossen = null; console.error(e); toast('Fehler: ' + e.message, 6000); }
+    finally { btn.disabled = false; }
+  }
+  async function setPaid(h, paid) {
+    const prev = { status: h.status, bezahltAm: h.bezahltAm };
+    h.status = paid ? 'bezahlt' : 'offen'; h.bezahltAm = paid ? iso(today()) : null;
+    try {
+      const p = await xlPrepare(h, true);
+      if (p.x) {
+        for (const [s, ref, val, opt] of xlChanges(h.company, p.x, h, h.status, false)) p.x.book.set(s, ref, val, opt);
+        await xlWrite(p.x); h.xl = { sheet: p.x.found.sheet, row: p.x.found.row };
+        toast(paid ? `✓ Bezahlt – ${XL_LABEL[h.company]} aktualisiert` : 'Wieder auf offen gesetzt');
+      } else toast((paid ? '✓ Als bezahlt markiert' : 'Wieder offen') + ' (' + p.info + ')', 5000);
+      save();
+    } catch (e) { Object.assign(h, prev); console.error(e); toast('Fehler: ' + e.message, 6000); }
+    renderBadge(); renderHistory();
+  }
+  /** Status aus Excel übernehmen (z. B. wenn in Excel „bezahlt“ eingetragen wurde) */
+  async function xlSync(c) {
+    try {
+      const x = await xlOpen(c, false); if (!x) return;
+      let n = 0;
+      for (const h of S.history.filter(h => h.company === c && h.status === 'offen')) {
+        const f = c === 'dj' ? djFind(x.book, h) : prodFind(x.book, h);
+        if (!f || f.error || f.isNew) continue;
+        if (/bezahlt/i.test(String(f.status || '')) && !/unbezahlt/i.test(String(f.status))) { h.status = 'bezahlt'; h.bezahltAm = h.bezahltAm || iso(today()); n++; }
+      }
+      if (n) { save(); renderBadge(); if ($('#history').open) renderHistory(); toast(`${n} Rechnung(en) laut Excel bezahlt`); }
+    } catch (e) { console.warn('Sync', e); }
+  }
+
+  /* --- Rechnungs-Übersicht */
+  let histFilter = 'offen';
+  const stOf = h => h.status || 'offen';
+  function dueOf(h) { return parseISO(h.faellig) || addDays(parseISO(h.datum), (S.settings[h.company] || {}).frist || 30); }
+  function renderBadge() {
+    const n = S.history.filter(h => h.company === co && stOf(h) === 'offen').length;
+    const b = $('#openBadge'); b.hidden = !n; b.textContent = n;
+  }
   function renderHistory() {
-    const list = S.history.filter(h => h.company === co).slice(0, 40);
-    $('#historyList').innerHTML = list.length ? list.map(h => `<div class="folder ok"><span class="dot"></span><div><b>${esc(h.company === 'dj' ? 'Nr. ' + String(h.nr).padStart(3, '0') : 'Nr. ' + h.nr)} · ${esc(h.client)} · CHF ${RAPdf.fmt(h.total)}</b><span>${esc(h.event || h.projekt || '')} · ${esc(h.datum)}${h.path ? ' · ' + esc(h.path) : ''}</span></div></div>`).join('') : '<p class="hint">Noch keine Rechnungen mit der App erstellt.</p>';
+    const all = S.history.filter(h => h.company === co);
+    const list = all.filter(h => histFilter === 'alle' || stOf(h) === histFilter || (histFilter === 'offen' && stOf(h) === 'erstellt')).slice(0, 80);
+    const open = all.filter(h => stOf(h) === 'offen');
+    $('#histSum').innerHTML = `Offen: <b>CHF ${RAPdf.fmt(open.reduce((s, h) => s + h.total, 0))}</b> (${open.length}) · Bezahlt ${new Date().getFullYear()}: <b>CHF ${RAPdf.fmt(all.filter(h => stOf(h) === 'bezahlt' && (h.bezahltAm || '').startsWith(String(new Date().getFullYear()))).reduce((s, h) => s + h.total, 0))}</b>`;
+    $$('#histSeg button').forEach(b => b.classList.toggle('on', b.dataset.f === histFilter));
+    const t = today();
+    $('#historyList').innerHTML = list.length ? list.map(h => {
+      const st = stOf(h), due = dueOf(h), over = st === 'offen' && due < t;
+      const pill = st === 'bezahlt' ? `<em class="pill ok">bezahlt ${h.bezahltAm ? RAPdf.dmy(parseISO(h.bezahltAm)) : ''}</em>` : st === 'erstellt' ? '<em class="pill">nicht abgeschlossen</em>'
+        : over ? `<em class="pill bad">überfällig ${Math.round((t - due) / 864e5)} T.</em>` : `<em class="pill wait">offen · fällig ${RAPdf.dmy(due)}</em>`;
+      const act = st === 'erstellt' ? `<button class="btn primary sm" data-act="close" data-id="${h.id}">Abschliessen</button>`
+        : st === 'offen' ? `<button class="btn primary sm" data-act="paid" data-id="${h.id}">✓ Bezahlt</button>`
+          : `<button class="btn ghost sm" data-act="unpaid" data-id="${h.id}" title="Wieder auf offen">↺</button>`;
+      return `<div class="inv ${st}${over ? ' over' : ''}"><div class="inv-main"><b>Nr. ${esc(nrText(h))} · ${esc(h.client)}</b><span>${esc(h.event || h.projekt || '')} · ${esc(RAPdf.dmy(parseISO(h.datum)))}${h.xl ? ` · ${esc(XL_LABEL[h.company])} Z. ${h.xl.row}` : ''}</span>${pill}</div><div class="inv-side"><b>CHF ${RAPdf.fmt(h.total)}</b>${act}</div></div>`;
+    }).join('') : `<p class="hint">${histFilter === 'offen' ? 'Keine offenen Rechnungen 🎉' : 'Noch keine Rechnungen.'}</p>`;
+  }
+  async function pickXl(c) {
+    try {
+      const [fh] = await window.showOpenFilePicker({ id: 'ra-xl-' + c, types: [{ description: 'Excel', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] });
+      XL[c] = fh; await idb.set('xl-' + c, fh); toast('✓ Verbunden: ' + fh.name); renderFolders();
+    } catch (e) { if (e.name !== 'AbortError') toast(e.message); }
   }
 
   /* ------------------------------------------------------------ Init */
@@ -699,7 +930,18 @@
     $('#closeSettings').onclick = () => { readSenderFields(); $('#settings').close(); welcomeCheck(); };
     $('#senderSeg').onclick = e => { const b = e.target.closest('button'); if (b) { readSenderFields(); senderTab(b.dataset.c); } };
     $('#saveSettings').onclick = () => { readSenderFields(); $('#settings').close(); welcomeCheck(); toast('✓ Gespeichert'); };
-    $('#historyBtn').onclick = () => { renderHistory(); $('#history').showModal(); };
+    $('#historyBtn').onclick = () => { renderHistory(); $('#history').showModal(); xlSync(co); };
+    $('#histSeg').onclick = e => { const b = e.target.closest('button'); if (b) { histFilter = b.dataset.f; renderHistory(); } };
+    $('#historyList').onclick = e => {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      const h = S.history.find(x => x.id === b.dataset.id); if (!h) return;
+      if (b.dataset.act === 'close') openClose(h);
+      else setPaid(h, b.dataset.act === 'paid');
+    };
+    $('#finishBtn').onclick = () => { const h = last && S.history.find(x => x.id === last.hid); if (h) openClose(h); };
+    $('#clGo').onclick = doClose;
+    $('#clCancel').onclick = () => $('#closeDlg').close();
+    $$('[data-pickxl]').forEach(b => b.onclick = () => pickXl(b.dataset.pickxl));
     $('#closeHistory').onclick = () => $('#history').close();
     $$('[data-pick]').forEach(b => b.onclick = () => pickFolder(b.dataset.pick));
     $('#exportBtn').onclick = exportData;
@@ -712,10 +954,10 @@
     };
 
     if (FS) {
-      for (const c of ['dj', 'prod']) { try { handles[c] = (await idb.get('dir-' + c)) || null; } catch (e) { } }
+      for (const c of ['dj', 'prod']) { try { handles[c] = (await idb.get('dir-' + c)) || null; XL[c] = (await idb.get('xl-' + c)) || null; } catch (e) { } }
     }
     setCo(co, true);
-    loadGigs();
+    loadGigs(); renderBadge(); xlSync('dj'); xlSync('prod');
     if ('serviceWorker' in navigator && location.protocol === 'https:') {
       const had = !!navigator.serviceWorker.controller; let reloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload(); } });
